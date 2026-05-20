@@ -170,6 +170,97 @@ print(f"{'FWHM Δw':<22} = {fwhm_um:.2f} ± {fwhm_err_um:.2f}  µm")
 print(f"{'Time window Δτ':<22} = {delta_tau_fs:.1f} ± {delta_tau_err_fs:.1f}  fs")
 print(f"{'Energy width ΔE':<22} = {delta_E_meV:.2f} ± {delta_E_err_meV:.2f}  meV")
 print(f"{'Bandwidth Δλ (810 nm)':<22} = {delta_lam_nm:.2f}  nm")
+"""),  # end fit code cell
+
+# ── 3b. Chi-squared test ───────────────────────────────────────────────────
+md("""\
+## 3b. Chi-Squared Goodness-of-Fit Test
+
+To assess whether the Gaussian model is a statistically adequate description
+of the data we compute the **Pearson chi-squared statistic**:
+
+$$
+\\chi^2 = \\sum_{i} \\frac{(C_i - C_{\\mathrm{fit},i})^2}{\\sigma_i^2}
+$$
+
+The coincidence counts are **Poisson-distributed**.  For a count rate $C_i$
+measured over integration time $T$, the variance of the rate is:
+
+$$
+\\sigma_i^2 = \\frac{C_i}{T}
+\\quad \\Longrightarrow \\quad
+\\chi^2 = T \\sum_{i} \\frac{(C_i - C_{\\mathrm{fit},i})^2}{C_i}
+$$
+
+The **reduced chi-squared** $\\chi^2_\\nu = \\chi^2 / \\nu$ (where $\\nu = N - 4$
+is the number of degrees of freedom after fitting 4 parameters) should be
+close to 1 for a good fit.  A p-value is obtained from the $\\chi^2$
+cumulative distribution.
+"""),
+code("""\
+from scipy.stats import chi2 as chi2_dist
+
+T_INT     = 0.5                           # integration time per point (s)
+C_fit_pts = hom_dip(pos_fit, *popt)       # model values at data positions
+residuals = coinc_fit - C_fit_pts
+chi2_val  = T_INT * np.sum(residuals**2 / coinc_fit)
+dof       = len(coinc_fit) - 4            # 4 free parameters
+chi2_red  = chi2_val / dof
+p_value   = chi2_dist.sf(chi2_val, dof)
+
+print(f"{'χ²':<25} = {chi2_val:.2f}")
+print(f"{'Degrees of freedom ν':<25} = {dof}")
+print(f"{'χ²_reduced = χ²/ν':<25} = {chi2_red:.4f}")
+print(f"{'p-value':<25} = {p_value:.4f}")
+print()
+if 0.9 <= chi2_red <= 1.1:
+    verdict = "Excellent — model describes the data well."
+elif 0.5 <= chi2_red <= 2.0:
+    verdict = "Acceptable — minor systematic deviations or slight model mismatch."
+else:
+    verdict = "Poor fit — model may be inadequate or uncertainties mis-estimated."
+print(f"Verdict: {verdict}")
+"""),
+code("""\
+# Residuals plot
+fig, (ax_top, ax_bot) = plt.subplots(
+    2, 1, figsize=(10, 6), sharex=True,
+    gridspec_kw={"height_ratios": [3, 1], "hspace": 0.05},
+)
+
+# Top: data + fit
+ax_top.errorbar(
+    pos_fit * 1e3, coinc_fit, yerr=np.sqrt(coinc_fit / T_INT),
+    fmt="o", ms=3, color="steelblue", ecolor="steelblue",
+    elinewidth=0.8, capsize=2, alpha=0.6,
+    label=r"Data $\\pm\\sigma_i$",
+)
+ax_top.plot(x_smooth * 1e3, y_smooth, "-", color="tomato", lw=2,
+            label="Gaussian fit")
+ax_top.axhline(C0, color="darkgreen", ls=":", lw=1.3,
+               label=f"Baseline $C_0$ = {C0:.0f} s⁻¹")
+ax_top.set_ylabel("Coincidence rate (s⁻¹)")
+ax_top.legend(loc="lower right")
+ax_top.set_title(
+    f"Gaussian Fit with Residuals   "
+    f"($\\chi^2_\\\\nu$ = {chi2_red:.3f},  p = {p_value:.3f})"
+)
+
+# Bottom: normalised residuals
+norm_res = residuals / np.sqrt(coinc_fit / T_INT)
+ax_bot.axhline(0, color="black", lw=0.8)
+ax_bot.axhline(+1, color="gray", ls="--", lw=0.8)
+ax_bot.axhline(-1, color="gray", ls="--", lw=0.8)
+ax_bot.bar(pos_fit * 1e3, norm_res,
+           width=np.median(np.diff(pos_fit)) * 1e3 * 0.85,
+           color="steelblue", alpha=0.6)
+ax_bot.set_xlabel("Stage position (µm)")
+ax_bot.set_ylabel("Residual / $\\sigma$")
+ax_bot.set_ylim(-4, 4)
+
+fig.tight_layout()
+fig.savefig("chi2_residuals.pdf", bbox_inches="tight")
+plt.show()
 """),
 
 # ── 4. Task 8 ─────────────────────────────────────────────────────────────

@@ -109,6 +109,20 @@ delta_lambda_nm = (delta_E_J * lambda_m**2) / (h_planck * C_LIGHT) * 1e9
 x_smooth = np.linspace(pos_fit.min(), pos_fit.max(), 2000)
 y_fit    = hom_dip(x_smooth, *popt)
 
+# ---------------------------------------------------------------------------
+# Chi-squared goodness-of-fit test
+# ---------------------------------------------------------------------------
+# Count rates follow Poisson statistics: σ_i = √(C_i / T_int)
+# → χ² = Σ (C_i - C_fit_i)² / σ_i² = T_int · Σ (C_i - C_fit_i)² / C_i
+T_INT    = 0.5                                   # integration time (s)
+C_fit    = hom_dip(pos_fit, *popt)
+residuals = coinc_fit - C_fit
+chi2     = T_INT * np.sum(residuals**2 / coinc_fit)
+dof      = len(coinc_fit) - 4                    # 4 free parameters
+chi2_red = chi2 / dof
+from scipy.stats import chi2 as chi2_dist
+p_value  = chi2_dist.sf(chi2, dof)
+
 print("=" * 60)
 print("  HOM Fine-Scan Fit Results")
 print("=" * 60)
@@ -121,6 +135,15 @@ print(f"  FWHM Δw         = {fwhm_um:.2f} ± {fwhm_err_um:.2f}  µm")
 print(f"  Time window Δτ  = {delta_tau_fs:.1f} ± {delta_tau_err_fs:.1f}  fs")
 print(f"  Energy width ΔE = {delta_E_meV:.2f} ± {delta_E_err_meV:.2f}  meV")
 print(f"  Bandwidth Δλ    = {delta_lambda_nm:.2f}  nm  (at λ=810 nm)")
+print("=" * 60)
+print()
+print("=" * 60)
+print("  Chi-Squared Goodness-of-Fit")
+print("=" * 60)
+print(f"  χ²              = {chi2:.2f}")
+print(f"  Degrees of free = {dof}")
+print(f"  χ²_reduced      = {chi2_red:.4f}")
+print(f"  p-value         = {p_value:.4f}")
 print("=" * 60)
 
 
